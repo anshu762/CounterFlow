@@ -1,0 +1,122 @@
+import { randomUUID } from 'node:crypto';
+import {
+  orderCancelled,
+  orderChanged,
+  orderNotFound,
+} from '../../src/modules/orders/orders.errors.js';
+import { OPEN_STATUSES } from '../../src/modules/orders/orderStateMachine.js';
+
+const STAMP = {
+  accepted: 'acceptedAt',
+  preparing: 'preparingAt',
+  ready: 'readyAt',
+  completed: 'completedAt',
+  cancelled: 'cancelledAt',
+};
+
+// Same behaviour as the Postgres store, for tests. Each method body that changes data has no
+// await after its checks, so it acts like one transaction.
+export function createMemoryOrderStore() {
+  const orders = new Map();
+  const keys = new Map();
+  const tokens = new Map();
+  const history = [];
+  let lastBill = 0;
+  const copy = (o) => structuredClone(o);
+
+  return {
+    history,
+    all: () => [...orders.values()].map(copy),
+
+    async findByIdempotencyKey(customerId, key) {
+      await Promise.resolve();
+      const id = keys.get(`${customerId}|${key}`);
+      return id ? copy(orders.get(id)) : null;
+    },
+
+    async countOpenOrders(businessDate) {
+      await Promise.resolve();
+      return [...orders.values()].filter(
+        (o) => o.businessDate === businessDate && OPEN_STATUSES.includes(o.status),
+      ).length;
+    },
+
+    async createOrder(d) {
+      await Promise.resolve();
+      const keyId = `${d.customerId}|${d.idempotencyKey}`;
+      if (keys.has(keyId)) return { order: copy(orders.get(keys.get(keyId))), replayed: true };
+
+      const tokenNo = (tokens.get(d.businessDate) ?? 0) + 1;
+      tokens.set(d.businessDate, tokenNo);
+      lastBill += 1;
+
+      const order = {
+        id: randomUUID(),
+        customerId: d.customerId,
+        businessDate: d.businessDate,
+        tokenNo,
+        billNo: lastBill,
+        status: 'placed',
+        subtotal: d.subtotal,
+        gstTotal: d.gstTotal,
+        grandTotal: d.grandTotal,
+        pricesIncludeGst: d.pricesIncludeGst,
+        etaMinutes: d.etaMinutes,
+        estimatedReadyAt: d.estimatedReadyAt.toISOString(),
+        paymentStatus: 'unpaid',
+        paidAt: null,
+        cancelReason: null,
+        cancelledBy: null,
+        placedAt: d.placedAt.toISOString(),
+        acceptedAt: null,
+        preparingAt: null,
+        readyAt: null,
+        completedAt: null,
+        cancelledAt: null,
+        items: d.lines.map((l) => ({ id: randomUUID(), ...l })),
+      };
+      orders.set(order.id, order);
+      keys.set(keyId, order.id);
+      history.push({
+        orderId: order.id,
+        from: null,
+        to: 'placed',
+        actorType: 'customer',
+        actorId: d.customerId,
+        reason: null,
+      });
+      return { order: copy(order), replayed: false };
+    },
+
+    async getOrder(orderId) {
+      await Promise.resolve();
+      return orders.has(orderId) ? copy(orders.get(orderId)) : null;
+    },
+
+    async applyTransition({ orderId, from, to, actorType, actorId, reason, at }) {
+      const order = orders.get(orderId);
+      if (!order) throw orderNotFound();
+      if (order.status !== from) throw orderChanged();
+      order.status = to;
+      order[STAMP[to]] = at.toISOString();
+      if (to === 'cancelled') {
+        order.cancelReason = reason;
+        order.cancelledBy = actorType;
+      }
+      history.push({ orderId, from, to, actorType, actorId, reason });
+      return copy(order);
+    },
+
+    async markPaid({ orderId, adminId, at }) {
+      const order = orders.get(orderId);
+      if (!order) throw orderNotFound();
+      if (order.status === 'cancelled') throw orderCancelled();
+      if (order.paymentStatus === 'unpaid') {
+        order.paymentStatus = 'paid';
+        order.paidAt = at.toISOString();
+        order.paidBy = adminId;
+      }
+      return copy(order);
+    },
+  };
+}
