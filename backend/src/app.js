@@ -16,6 +16,8 @@ import { createAuditLog } from './modules/audit/audit.js';
 import { createSettingsService } from './modules/settings/settings.service.js';
 import { createPgSettingsStore } from './modules/settings/settings.store.js';
 import { createMenuModule } from './modules/menu/menu.module.js';
+import { createMenuStore } from './modules/menu/menu.store.js';
+import { createOrdersModule } from './modules/orders/orders.module.js';
 import {
   createCafePublicRouter,
   createSettingsRouter,
@@ -28,6 +30,8 @@ export function createApp({
   authStore,
   settingsStore,
   menuStore,
+  orderStore,
+  isCustomerActive,
   imageStorage,
   auditLog,
   loginRateLimit,
@@ -68,10 +72,8 @@ export function createApp({
   const adminStore = authStore ?? createPgAuthStore(pool);
   const audit = auditLog ?? createAuditLog(pool);
   const authService = createAuthService({ store: adminStore, audit });
-  const settingsService = createSettingsService({
-    store: settingsStore ?? createPgSettingsStore(pool),
-    audit,
-  });
+  const sharedSettingsStore = settingsStore ?? createPgSettingsStore(pool);
+  const settingsService = createSettingsService({ store: sharedSettingsStore, audit });
   const usersService = createUsersService({ store: adminStore, audit });
 
   app.use(
@@ -90,6 +92,16 @@ export function createApp({
   app.use('/api/cafe', createCafePublicRouter({ service: settingsService }));
   app.use('/api/settings', createSettingsRouter({ service: settingsService, adminStore }));
   app.use('/api/users', createUsersRouter({ service: usersService, adminStore }));
+  app.use(
+    '/api',
+    createOrdersModule({
+      pool,
+      orderStore,
+      menuStore: menuStore ?? createMenuStore(pool),
+      settingsStore: sharedSettingsStore,
+      isCustomerActive,
+    }),
+  );
   app.use('/api', createMenuModule({ pool, authStore: adminStore, menuStore, imageStorage }));
 
   // More feature modules are mounted under /api in later parts.

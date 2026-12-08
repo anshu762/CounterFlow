@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import process, { stdout } from 'node:process';
 import dotenv from 'dotenv';
+import { randomUUID } from 'node:crypto';
 
 // Loads backend/.env first, then imports code that reads it.
 dotenv.config({ path: fileURLToPath(new URL('../.env', import.meta.url)) });
@@ -10,6 +11,7 @@ const { createMenuStore } = await import('../src/modules/menu/menu.store.js');
 const { createPgSettingsStore } = await import('../src/modules/settings/settings.store.js');
 const { createPgOrderStore } = await import('../src/modules/orders/orders.store.js');
 const { createOrderEngine } = await import('../src/modules/orders/orders.engine.js');
+const { createOrdersService } = await import('../src/modules/orders/orders.service.js');
 
 const PHONE = '+919000000097';
 const FAKE_NOW = new Date('2001-02-03T08:00:00.000Z'); // business date 2001-02-03
@@ -75,6 +77,7 @@ async function main() {
   const settingsStore = createPgSettingsStore(pool);
   const store = createPgOrderStore(pool);
   const engine = createOrderEngine({ store, menuStore, settingsStore, now: () => FAKE_NOW });
+  const service = createOrdersService({ engine, store, now: () => FAKE_NOW });
 
   const settings = await settingsStore.get();
   if (!settings?.acceptingOrders) throw new Error('Turn "accepting orders" on first');
@@ -227,6 +230,56 @@ async function main() {
   // 7. ETA counts the open orders
   const open = await store.countOpenOrders(FAKE_DATE);
   check('open order count is sensible', open >= 16, String(open));
+  // 8. reading orders back (what the order APIs use)
+  const history = await service.listCustomerOrders(customerId, { limit: 5, offset: 0 });
+  check(
+    'customer history returns a page of 5 with more to come',
+    history.orders.length === 5 && history.hasMore === true,
+    `${history.orders.length}/${history.hasMore}`,
+  );
+  check(
+    'customer history is newest first',
+    history.orders.every((o, i, arr) => i === 0 || arr[i - 1].billNo > o.billNo),
+  );
+  const everything = await service.listCustomerOrders(customerId, { limit: 100, offset: 0 });
+  check(
+    'customer history has all 21 orders with their lines',
+    everything.orders.length === 21 &&
+      everything.hasMore === false &&
+      everything.orders.every((o) => o.items.length === 2),
+    String(everything.orders.length),
+  );
+
+  const today = await service.listStaffOrders({ limit: 100, offset: 0, sort: 'oldest' });
+  check(
+    'staff list defaults to the business date',
+    today.businessDate === FAKE_DATE && today.orders.length === 21,
+    `${today.businessDate}/${today.orders.length}`,
+  );
+  check(
+    'staff list shows the customer',
+    today.orders[0].customer?.name === 'Engine Check' && today.orders[0].customer?.phone === PHONE,
+  );
+  const onlyStatus = async (status) =>
+    (await service.listStaffOrders({ limit: 100, offset: 0, status: [status] })).orders.length;
+  check('status filter: 1 completed', (await onlyStatus('completed')) === 1);
+  check('status filter: 1 cancelled', (await onlyStatus('cancelled')) === 1);
+  check('status filter: 2 accepted', (await onlyStatus('accepted')) === 2);
+  check(
+    'a different date returns nothing, "all" returns everything',
+    (await service.listStaffOrders({ limit: 100, offset: 0, date: '2001-02-04' })).orders.length ===
+      0 &&
+      (await service.listStaffOrders({ limit: 100, offset: 0, date: 'all' })).orders.length >= 21,
+  );
+
+  const mine = await service.getCustomerOrder(customerId, first.id);
+  check('customer can read their own order', mine.id === first.id);
+  check(
+    'another customer cannot read it',
+    (await errorCode(service.getCustomerOrder(randomUUID(), first.id))) === 'ORDER_NOT_FOUND',
+  );
+  const detail = await service.getStaffOrder(first.id);
+  check('staff detail includes the customer', detail.customer?.phone === PHONE);
 }
 
 try {

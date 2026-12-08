@@ -16,7 +16,7 @@ const STAMP = {
 
 // Same behaviour as the Postgres store, for tests. Each method body that changes data has no
 // await after its checks, so it acts like one transaction.
-export function createMemoryOrderStore() {
+export function createMemoryOrderStore({ customers = new Map() } = {}) {
   const orders = new Map();
   const keys = new Map();
   const tokens = new Map();
@@ -27,6 +27,10 @@ export function createMemoryOrderStore() {
   return {
     history,
     all: () => [...orders.values()].map(copy),
+
+    setCustomer(id, { name, phone }) {
+      customers.set(id, { id, name, phone });
+    },
 
     async findByIdempotencyKey(customerId, key) {
       await Promise.resolve();
@@ -91,6 +95,42 @@ export function createMemoryOrderStore() {
     async getOrder(orderId) {
       await Promise.resolve();
       return orders.has(orderId) ? copy(orders.get(orderId)) : null;
+    },
+
+    async listOrders({
+      customerId = null,
+      statuses = null,
+      businessDate = null,
+      sort = 'newest',
+      limit,
+      offset = 0,
+      withCustomer = false,
+    }) {
+      await Promise.resolve();
+      const dir = sort === 'oldest' ? 1 : -1;
+      const byTime = (a, b) => (a.placedAt < b.placedAt ? -1 : a.placedAt > b.placedAt ? 1 : 0);
+      const rows = [...orders.values()]
+        .filter(
+          (o) =>
+            (!customerId || o.customerId === customerId) &&
+            (!statuses || statuses.includes(o.status)) &&
+            (!businessDate || o.businessDate === businessDate),
+        )
+        .sort((a, b) => dir * (byTime(a, b) || a.billNo - b.billNo))
+        .slice(offset, offset + limit)
+        .map(copy);
+      if (withCustomer) {
+        for (const o of rows) o.customer = customers.get(o.customerId) ?? null;
+      }
+      return rows;
+    },
+
+    async getOrderDetail(orderId) {
+      await Promise.resolve();
+      if (!orders.has(orderId)) return null;
+      const order = copy(orders.get(orderId));
+      order.customer = customers.get(order.customerId) ?? null;
+      return order;
     },
 
     async applyTransition({ orderId, from, to, actorType, actorId, reason, at }) {

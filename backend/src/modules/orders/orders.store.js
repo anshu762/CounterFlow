@@ -68,6 +68,42 @@ async function fetchOrder(db, orderId) {
   return toOrder(rows[0], lines.rows);
 }
 
+// Reads many orders and their items in 2 queries (not one query per order).
+async function fetchMany(db, orderIds) {
+  if (orderIds.length === 0) return [];
+  const orderRows = await db.query(
+    `select ${ORDER_SELECT} from orders where order_id = any($1::uuid[])`,
+    [orderIds],
+  );
+  const lineRows = await db.query(
+    'select * from order_items where order_id = any($1::uuid[]) order by sort_order, created_at',
+    [orderIds],
+  );
+  const linesByOrder = new Map();
+  for (const line of lineRows.rows) {
+    if (!linesByOrder.has(line.order_id)) linesByOrder.set(line.order_id, []);
+    linesByOrder.get(line.order_id).push(line);
+  }
+  const byId = new Map(
+    orderRows.rows.map((r) => [r.order_id, toOrder(r, linesByOrder.get(r.order_id) ?? [])]),
+  );
+  return orderIds.map((id) => byId.get(id)).filter(Boolean);
+}
+
+async function attachCustomers(db, orders) {
+  const ids = [...new Set(orders.map((o) => o.customerId))];
+  if (ids.length === 0) return orders;
+  const { rows } = await db.query(
+    'select customer_id, name, phone from customers where customer_id = any($1::uuid[])',
+    [ids],
+  );
+  const byId = new Map(
+    rows.map((r) => [r.customer_id, { id: r.customer_id, name: r.name, phone: r.phone }]),
+  );
+  for (const order of orders) order.customer = byId.get(order.customerId) ?? null;
+  return orders;
+}
+
 async function inTransaction(pool, fn) {
   const client = await pool.connect();
   try {
@@ -191,6 +227,41 @@ export function createPgOrderStore(pool) {
 
     async getOrder(orderId) {
       return fetchOrder(pool, orderId);
+    },
+
+    // Newest-first or oldest-first, with optional filters. The caller asks for limit + 1.
+    async listOrders({
+      customerId = null,
+      statuses = null,
+      businessDate = null,
+      sort = 'newest',
+      limit,
+      offset = 0,
+      withCustomer = false,
+    }) {
+      const dir = sort === 'oldest' ? 'asc' : 'desc';
+      const { rows } = await pool.query(
+        `select order_id from orders
+         where ($1::uuid is null or customer_id = $1::uuid)
+           and ($2::text[] is null or status = any($2::text[]))
+           and ($3::date is null or business_date = $3::date)
+         order by placed_at ${dir}, bill_no ${dir}
+         limit $4 offset $5`,
+        [customerId, statuses, businessDate, limit, offset],
+      );
+      const orders = await fetchMany(
+        pool,
+        rows.map((r) => r.order_id),
+      );
+      if (withCustomer) await attachCustomers(pool, orders);
+      return orders;
+    },
+
+    async getOrderDetail(orderId) {
+      const order = await fetchOrder(pool, orderId);
+      if (!order) return null;
+      await attachCustomers(pool, [order]);
+      return order;
     },
 
     // The "and status = from" guard means two staff members cannot both apply the same change.
