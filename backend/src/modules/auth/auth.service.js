@@ -183,6 +183,60 @@ export function createAuthService({ store, audit = noopAudit, now = () => new Da
     return { user: customerSubject(customer).user };
   }
 
+  // ---------- customer profile ----------
+  const authRequired = () => new AppError('Please sign in to continue', 401, 'AUTH_REQUIRED');
+  const emailInUse = () =>
+    new AppError('An account with this email already exists.', 409, 'EMAIL_TAKEN');
+
+  // Name and email only. Phone changes wait until OTP verification exists.
+  async function customerUpdateProfile({ customerId, name, email }) {
+    const customer = await store.findCustomerById(customerId);
+    if (!customer || !customer.is_active) throw authRequired();
+    const patch = {};
+    if (name !== undefined) patch.name = name;
+    if (email !== undefined) patch.email = email;
+    if (patch.email) {
+      const other = await store.findCustomerByEmail(patch.email);
+      if (other && other.customer_id !== customer.customer_id) throw emailInUse();
+    }
+    let updated;
+    try {
+      updated = await store.updateCustomer(customer.customer_id, patch);
+    } catch (err) {
+      if (err instanceof DuplicateCustomerError) throw emailInUse();
+      throw err;
+    }
+    if (!updated) throw authRequired();
+    return { user: customerSubject(updated).user };
+  }
+
+  // Signs the customer out everywhere, then returns a fresh session for this device.
+  async function customerChangePassword({
+    customerId,
+    currentPassword,
+    newPassword,
+    ip,
+    userAgent,
+  }) {
+    const customer = await store.findCustomerById(customerId);
+    if (!customer || !customer.is_active) throw authRequired();
+    const ok = await bcrypt.compare(currentPassword, customer.password_hash);
+    if (!ok) {
+      throw new AppError('Your current password is incorrect', 400, 'INVALID_CURRENT_PASSWORD');
+    }
+    if (await bcrypt.compare(newPassword, customer.password_hash)) {
+      throw new AppError(
+        'Your new password must be different from the current one',
+        400,
+        'PASSWORD_UNCHANGED',
+      );
+    }
+    const passwordHash = await bcrypt.hash(newPassword, env.bcryptRounds);
+    await store.setCustomerPassword(customer.customer_id, passwordHash);
+    await store.revokeAllForCustomer(customer.customer_id);
+    return startSession(customerSubject(customer), { ip, userAgent });
+  }
+
   // ---------- shared by both kinds of account ----------
 
   async function loadSubject(row) {
@@ -238,6 +292,8 @@ export function createAuthService({ store, audit = noopAudit, now = () => new Da
     customerSignup,
     customerLogin,
     customerMe,
+    customerUpdateProfile,
+    customerChangePassword,
     refresh,
     logout,
   };

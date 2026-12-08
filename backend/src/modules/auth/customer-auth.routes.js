@@ -3,6 +3,7 @@ import { validate } from '../../middleware/validate.js';
 import { requireAuth, requireCustomer } from '../../middleware/auth.js';
 import { makeLimiter } from '../../middleware/rateLimit.js';
 import { customerSignupSchema, customerLoginSchema, refreshSchema } from './auth.schemas.js';
+import { updateProfileSchema, changeCustomerPasswordSchema } from './customer-profile.schemas.js';
 import { noStore, clientMeta } from './auth.http.js';
 
 const FIFTEEN_MIN = 15 * 60 * 1000;
@@ -14,9 +15,9 @@ export function createCustomerAuthRouter({
   signupRateLimit,
   loginRateLimit,
   refreshRateLimit,
+  changePasswordRateLimit,
 }) {
   const router = Router();
-
   const signupLimiter = makeLimiter({ windowMs: ONE_HOUR, limit: 10, ...signupRateLimit });
   const loginLimiter = makeLimiter({
     windowMs: FIFTEEN_MIN,
@@ -25,6 +26,14 @@ export function createCustomerAuthRouter({
     ...loginRateLimit,
   });
   const refreshLimiter = makeLimiter({ windowMs: FIFTEEN_MIN, limit: 60, ...refreshRateLimit });
+  // Keyed by the signed-in customer, never by IP (the cafe shares one wifi address).
+  // Must run after requireAuth so req.auth exists.
+  const passwordLimiter = makeLimiter({
+    windowMs: FIFTEEN_MIN,
+    limit: 10,
+    keyGenerator: (req) => `customer:${req.auth.userId}`,
+    ...changePasswordRateLimit,
+  });
 
   router.use(noStore);
 
@@ -48,6 +57,33 @@ export function createCustomerAuthRouter({
   router.get('/me', requireAuth, requireCustomer, async (req, res) => {
     res.json(await service.customerMe(req.auth.userId));
   });
+
+  router.patch(
+    '/me',
+    requireAuth,
+    requireCustomer,
+    validate(updateProfileSchema),
+    async (req, res) => {
+      res.json(await service.customerUpdateProfile({ customerId: req.auth.userId, ...req.body }));
+    },
+  );
+
+  router.post(
+    '/change-password',
+    requireAuth,
+    requireCustomer,
+    passwordLimiter,
+    validate(changeCustomerPasswordSchema),
+    async (req, res) => {
+      res.json(
+        await service.customerChangePassword({
+          customerId: req.auth.userId,
+          ...req.body,
+          ...clientMeta(req),
+        }),
+      );
+    },
+  );
 
   return router;
 }

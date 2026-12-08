@@ -121,6 +121,32 @@ export function createMemoryAuthStore({ users = [], customers = [] } = {}) {
       return { ...customer };
     },
 
+    async updateCustomer(id, patch) {
+      const current = customerMap.get(id);
+      if (!current) return null;
+      if (patch.email) {
+        const clash = [...customerMap.values()].some(
+          (c) =>
+            c.customer_id !== id && c.email && c.email.toLowerCase() === patch.email.toLowerCase(),
+        );
+        if (clash) throw new DuplicateCustomerError('email');
+      }
+      if (patch.name !== undefined) current.name = patch.name;
+      if (patch.email !== undefined) current.email = patch.email;
+      return { ...current };
+    },
+    async setCustomerPassword(id, passwordHash) {
+      const c = customerMap.get(id);
+      if (!c) return false;
+      c.password_hash = passwordHash;
+      return true;
+    },
+    async revokeAllForCustomer(id) {
+      for (const t of tokens.values()) {
+        if (t.customer_id === id && !t.revoked_at) t.revoked_at = new Date();
+      }
+    },
+
     // ---------- refresh tokens ----------
     async insertRefreshToken(r) {
       tokens.set(r.tokenId, {

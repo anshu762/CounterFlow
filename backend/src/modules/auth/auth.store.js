@@ -198,6 +198,50 @@ export function createPgAuthStore(pool) {
       }
     },
 
+    // patch keys: name, email (a string, or null to remove it). Returns the updated row, or null.
+    async updateCustomer(id, patch) {
+      const sets = [];
+      const params = [id];
+      const add = (column, value) => {
+        params.push(value);
+        sets.push(`${column} = $${params.length}`);
+      };
+      if (patch.name !== undefined) add('name', patch.name);
+      if (patch.email !== undefined) add('email', patch.email);
+      if (sets.length === 0) {
+        const { rows } = await db().query(
+          `select ${customerCols} from customers where customer_id = $1`,
+          [id],
+        );
+        return rows[0] ?? null;
+      }
+      try {
+        const { rows } = await db().query(
+          `update customers set ${sets.join(', ')}
+             where customer_id = $1 returning ${customerCols}`,
+          params,
+        );
+        return rows[0] ?? null;
+      } catch (err) {
+        if (err.code === '23505') throw new DuplicateCustomerError('email');
+        throw err;
+      }
+    },
+    async setCustomerPassword(id, passwordHash) {
+      const result = await db().query(
+        'update customers set password_hash = $2 where customer_id = $1',
+        [id, passwordHash],
+      );
+      return result.rowCount > 0;
+    },
+    async revokeAllForCustomer(id) {
+      await db().query(
+        `update refresh_tokens set revoked_at = coalesce(revoked_at, now())
+           where customer_id = $1`,
+        [id],
+      );
+    },
+
     // ---------- refresh tokens ----------
     async insertRefreshToken(record) {
       await db().query(insertSql, insertParams(record));
