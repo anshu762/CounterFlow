@@ -17,6 +17,7 @@ export function createOrdersModule({
   menuStore,
   settingsStore,
   isCustomerActive,
+  orderRateLimit,
   now,
 }) {
   const store = orderStore ?? createPgOrderStore(pool);
@@ -40,7 +41,7 @@ export function createOrdersModule({
   };
 
   const router = Router();
-  router.use('/orders', createCustomerOrdersRoutes({ service, guards }));
+  router.use('/orders', createCustomerOrdersRoutes({ service, guards, orderRateLimit }));
   router.use('/admin/orders', createStaffOrdersRoutes({ service, guards }));
   return router;
 }

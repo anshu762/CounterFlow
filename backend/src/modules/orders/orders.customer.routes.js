@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { makeLimiter } from '../../middleware/rateLimit.js';
 import {
   cancelBody,
   customerOrdersQuery,
@@ -8,12 +9,24 @@ import {
 } from './orders.schemas.js';
 import { noStore } from './orders.guards.js';
 
+const TEN_MIN = 10 * 60 * 1000;
+
 // Mounted at /api/orders. guards = { customer: [middleware...] }
-export function createCustomerOrdersRoutes({ service, guards }) {
+export function createCustomerOrdersRoutes({ service, guards, orderRateLimit }) {
   const router = Router();
+
+  // Keyed by the signed-in customer, never by IP (the cafe shares one wifi address).
+  // It runs after the guards, so req.auth exists.
+  const placeOrderLimiter = makeLimiter({
+    windowMs: TEN_MIN,
+    limit: 10,
+    keyGenerator: (req) => `customer:${req.auth.userId}`,
+    ...orderRateLimit,
+  });
+
   router.use(noStore, ...guards.customer);
 
-  router.post('/', async (req, res) => {
+  router.post('/', placeOrderLimiter, async (req, res) => {
     const body = placeOrderBody.parse(req.body ?? {});
     const { order, replayed } = await service.placeOrder(req.auth.userId, body);
     res.status(replayed ? 200 : 201).json({ order, replayed });
