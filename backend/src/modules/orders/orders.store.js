@@ -1,6 +1,5 @@
 import { OPEN_STATUSES } from './orderStateMachine.js';
-import { orderCancelled, orderChanged, orderNotFound } from './orders.errors.js';
-
+import { feedbackExists, orderCancelled, orderChanged, orderNotFound } from './orders.errors.js';
 const ORDER_SELECT = `*, to_char(business_date, 'YYYY-MM-DD') as business_date_text`;
 
 const STAMP = {
@@ -54,6 +53,24 @@ const toOrder = (r, lineRows) => ({
   completedAt: iso(r.completed_at),
   cancelledAt: iso(r.cancelled_at),
   items: lineRows.map(toLine),
+});
+
+const toFeedback = (r) => ({
+  id: r.feedback_id,
+  orderId: r.order_id,
+  rating: r.rating,
+  category: r.category,
+  comment: r.comment,
+  createdAt: iso(r.created_at),
+});
+
+const toHistoryEntry = (r) => ({
+  from: r.from_status,
+  to: r.to_status,
+  actorType: r.actor_type,
+  actorId: r.actor_id,
+  reason: r.reason,
+  at: iso(r.created_at),
 });
 
 async function fetchOrder(db, orderId) {
@@ -262,6 +279,42 @@ export function createPgOrderStore(pool) {
       if (!order) return null;
       await attachCustomers(pool, [order]);
       return order;
+    },
+
+    // Oldest first. Rows are never updated, so history_id is the true order.
+    async getHistory(orderId) {
+      const { rows } = await pool.query(
+        `select from_status, to_status, actor_type, actor_id, reason, created_at
+           from order_status_history where order_id = $1 order by history_id`,
+        [orderId],
+      );
+      return rows.map(toHistoryEntry);
+    },
+
+    async getFeedback(orderId) {
+      const { rows } = await pool.query(
+        `select feedback_id, order_id, rating, category, comment, created_at
+           from feedback where order_id = $1`,
+        [orderId],
+      );
+      return rows[0] ? toFeedback(rows[0]) : null;
+    },
+
+    // The unique index on order_id stops a second rating. The (order_id, customer_id) foreign
+    // key stops a rating from anyone but the customer who placed the order.
+    async createFeedback({ orderId, customerId, rating, category, comment }) {
+      try {
+        const { rows } = await pool.query(
+          `insert into feedback (order_id, customer_id, rating, category, comment)
+           values ($1, $2, $3, $4, $5)
+           returning feedback_id, order_id, rating, category, comment, created_at`,
+          [orderId, customerId, rating, category, comment],
+        );
+        return toFeedback(rows[0]);
+      } catch (err) {
+        if (err?.code === '23505') throw feedbackExists();
+        throw err;
+      }
     },
 
     // The "and status = from" guard means two staff members cannot both apply the same change.

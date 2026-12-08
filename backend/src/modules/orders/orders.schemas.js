@@ -90,3 +90,20 @@ export const staffOrdersQuery = z.object({
     .optional(),
   sort: z.enum(['newest', 'oldest']).default('newest'),
 });
+
+export const FEEDBACK_CATEGORIES = ['food', 'service', 'wait_time', 'billing', 'other'];
+export const COMMENT_MAX = 300;
+
+// A blank comment becomes null, because the database check rejects an empty string.
+export const feedbackBody = z
+  .object({
+    rating: z.number().int().min(1).max(5),
+    category: z.enum(FEEDBACK_CATEGORIES),
+    comment: z
+      .string()
+      .trim()
+      .max(COMMENT_MAX)
+      .nullish()
+      .transform((v) => v || null),
+  })
+  .strict();

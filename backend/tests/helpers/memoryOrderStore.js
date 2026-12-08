@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  feedbackExists,
   orderCancelled,
   orderChanged,
   orderNotFound,
@@ -20,7 +21,9 @@ export function createMemoryOrderStore({ customers = new Map() } = {}) {
   const orders = new Map();
   const keys = new Map();
   const tokens = new Map();
+  const feedbacks = new Map();
   const history = [];
+  const historyTimes = []; // same index as history
   let lastBill = 0;
   const copy = (o) => structuredClone(o);
 
@@ -89,6 +92,7 @@ export function createMemoryOrderStore({ customers = new Map() } = {}) {
         actorId: d.customerId,
         reason: null,
       });
+      historyTimes.push(d.placedAt.toISOString());
       return { order: copy(order), replayed: false };
     },
 
@@ -133,6 +137,44 @@ export function createMemoryOrderStore({ customers = new Map() } = {}) {
       return order;
     },
 
+    async getHistory(orderId) {
+      await Promise.resolve();
+      return history.flatMap((h, i) =>
+        h.orderId === orderId
+          ? [
+              {
+                from: h.from,
+                to: h.to,
+                actorType: h.actorType,
+                actorId: h.actorId,
+                reason: h.reason,
+                at: historyTimes[i],
+              },
+            ]
+          : [],
+      );
+    },
+
+    async getFeedback(orderId) {
+      await Promise.resolve();
+      return feedbacks.has(orderId) ? copy(feedbacks.get(orderId)) : null;
+    },
+
+    async createFeedback({ orderId, rating, category, comment }) {
+      await Promise.resolve();
+      if (feedbacks.has(orderId)) throw feedbackExists();
+      const feedback = {
+        id: randomUUID(),
+        orderId,
+        rating,
+        category,
+        comment,
+        createdAt: new Date().toISOString(),
+      };
+      feedbacks.set(orderId, feedback);
+      return copy(feedback);
+    },
+
     async applyTransition({ orderId, from, to, actorType, actorId, reason, at }) {
       const order = orders.get(orderId);
       if (!order) throw orderNotFound();
@@ -144,6 +186,7 @@ export function createMemoryOrderStore({ customers = new Map() } = {}) {
         order.cancelledBy = actorType;
       }
       history.push({ orderId, from, to, actorType, actorId, reason });
+      historyTimes.push(at.toISOString());
       return copy(order);
     },
 

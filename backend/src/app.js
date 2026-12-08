@@ -102,7 +102,27 @@ export function createApp({
       isCustomerActive,
     }),
   );
-  app.use('/api', createMenuModule({ pool, authStore: adminStore, menuStore, imageStorage }));
+  const sharedMenuStore = menuStore ?? createMenuStore(pool);
+  app.use(
+    '/api',
+    createOrdersModule({
+      pool,
+      authStore: adminStore,
+      orderStore,
+      menuStore: sharedMenuStore,
+      settingsStore: sharedSettingsStore,
+      isCustomerActive,
+    }),
+  );
+  app.use(
+    '/api',
+    createMenuModule({
+      pool,
+      authStore: adminStore,
+      menuStore: sharedMenuStore,
+      imageStorage,
+    }),
+  );
 
   // More feature modules are mounted under /api in later parts.
   app.use(notFound);

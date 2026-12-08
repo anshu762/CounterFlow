@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   cancelBody,
   customerOrdersQuery,
+  feedbackBody,
   orderIdParams,
   placeOrderBody,
 } from './orders.schemas.js';
@@ -32,6 +33,22 @@ export function createCustomerOrdersRoutes({ service, guards }) {
     const { id } = orderIdParams.parse(req.params);
     const { reason } = cancelBody.parse(req.body ?? {});
     res.json({ order: await service.cancelOrder(req.auth.userId, id, reason) });
+  });
+
+  router.get('/:id/invoice', async (req, res) => {
+    const { id } = orderIdParams.parse(req.params);
+    res.json(await service.getInvoice(req.auth.userId, id));
+  });
+
+  router.get('/:id/feedback', async (req, res) => {
+    const { id } = orderIdParams.parse(req.params);
+    res.json({ feedback: await service.getCustomerFeedback(req.auth.userId, id) });
+  });
+
+  router.post('/:id/feedback', async (req, res) => {
+    const { id } = orderIdParams.parse(req.params);
+    const body = feedbackBody.parse(req.body ?? {});
+    res.status(201).json({ feedback: await service.submitFeedback(req.auth.userId, id, body) });
   });
 
   return router;

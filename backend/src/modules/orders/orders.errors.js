@@ -34,3 +34,15 @@ export const orderChanged = () =>
   );
 export const orderCancelled = () =>
   new AppError('A cancelled order cannot be changed', 409, 'ORDER_CANCELLED');
+
+export const feedbackNotAllowed = () =>
+  new AppError('You can rate an order after it is completed', 409, 'FEEDBACK_NOT_ALLOWED');
+
+export const feedbackExists = () =>
+  new AppError('You have already rated this order', 409, 'FEEDBACK_EXISTS');
+
+export const invoiceNotAvailable = () =>
+  new AppError('A cancelled order has no bill', 409, 'INVOICE_NOT_AVAILABLE');
+
+export const cafeSettingsMissing = () =>
+  new AppError('Cafe settings are missing', 500, 'SETTINGS_MISSING');
