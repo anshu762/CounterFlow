@@ -1,10 +1,20 @@
-import { ClipboardList, LayoutDashboard, Settings, Star, TrendingUp, UtensilsCrossed, Users } from 'lucide-react';
+import {
+  ClipboardList,
+  History as HistoryIcon,
+  LayoutDashboard,
+  Settings,
+  Star,
+  TrendingUp,
+  UtensilsCrossed,
+  Users,
+} from 'lucide-react';
 
 // `soon: true` shows a "coming soon" page until the real page is built.
 // `roles` limits the item to those roles (omit = owner and staff).
 export const NAV_ITEMS = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/orders', label: 'Live orders', icon: ClipboardList },
+  { to: '/history', label: 'Order history', icon: HistoryIcon },
   { to: '/menu', label: 'Menu', icon: UtensilsCrossed },
   {
     to: '/feedback',
