@@ -16,14 +16,7 @@ export const NAV_ITEMS = [
   { to: '/orders', label: 'Live orders', icon: ClipboardList },
   { to: '/history', label: 'Order history', icon: HistoryIcon },
   { to: '/menu', label: 'Menu', icon: UtensilsCrossed },
-  {
-    to: '/feedback',
-    label: 'Feedback',
-    icon: Star,
-    soon: true,
-    phase: 'Phase 3',
-    blurb: 'Read what customers say and spot problems early.',
-  },
+   { to: '/feedback', label: 'Feedback', icon: Star },
   {
     to: '/analytics',
     label: 'Analytics',

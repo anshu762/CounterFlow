@@ -20,6 +20,7 @@ const MenuPage = lazy(() => import('./pages/MenuPage'));
 const LiveOrdersPage = lazy(() => import('./pages/LiveOrdersPage'));
 const OrderHistoryPage = lazy(() => import('./pages/OrderHistoryPage'));
 const OrderDetailPage = lazy(() => import('./pages/OrderDetailPage'));
+const FeedbackPage = lazy(() => import('./pages/FeedbackPage'));
 const ComingSoonPage = lazy(() => import('./pages/ComingSoonPage'));
 
 const soonRoutes = (items) =>
@@ -60,6 +61,7 @@ export default function App() {
               <Route path="orders" element={<LiveOrdersPage />} />
               <Route path="history" element={<OrderHistoryPage />} />
               <Route path="history/:orderId" element={<OrderDetailPage />} />
+              <Route path="feedback" element={<FeedbackPage />} />
               {soonRoutes(SOON.filter((item) => !item.roles))}
               <Route element={<RequireRole roles={['owner']} />}>
                 {soonRoutes(SOON.filter((item) => item.roles))}

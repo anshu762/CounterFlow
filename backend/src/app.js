@@ -18,6 +18,7 @@ import { createPgSettingsStore } from './modules/settings/settings.store.js';
 import { createMenuModule } from './modules/menu/menu.module.js';
 import { createMenuStore } from './modules/menu/menu.store.js';
 import { createOrdersModule } from './modules/orders/orders.module.js';
+import { createFeedbackModule } from './modules/feedback/feedback.module.js';
 import {
   createCafePublicRouter,
   createSettingsRouter,
@@ -31,6 +32,7 @@ export function createApp({
   settingsStore,
   menuStore,
   orderStore,
+  feedbackStore,
   isCustomerActive,
   imageStorage,
   auditLog,
@@ -104,6 +106,7 @@ export function createApp({
       isCustomerActive,
     }),
   );
+  app.use('/api', createFeedbackModule({ pool, authStore: adminStore, feedbackStore }));
   app.use(
     '/api',
     createMenuModule({
