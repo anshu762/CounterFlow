@@ -11,6 +11,7 @@ import { api } from '../lib/api';
 import { describeError } from '../lib/errors';
 import { useSession } from '../lib/session';
 import { toast } from '../lib/toast';
+import TodayStats from '../components/overview/TodayStats';
 
 const card = 'rounded-2xl bg-white p-5 shadow-sm ring-1 ring-stone-200 sm:p-6';
 
@@ -152,6 +153,7 @@ export default function OverviewPage() {
 
   return (
     <>
+    <TodayStats />
       <PageHeader
         title={first ? `Welcome back, ${first}` : 'Welcome back'}
         subtitle="Here is how the café looks right now."
