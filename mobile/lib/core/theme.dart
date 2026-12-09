@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
 
-const Color brandColor = Color(0xFFEA580C);
+import 'palette.dart';
+
+/// Kept so existing imports keep working. Now the burgundy brand colour.
+const Color brandColor = AppColors.brand;
 
 ThemeData buildTheme() {
-  final scheme = ColorScheme.fromSeed(seedColor: brandColor);
+  final scheme = ColorScheme.fromSeed(seedColor: AppColors.brand).copyWith(
+    primary: AppColors.brand,
+    onPrimary: Colors.white,
+    error: AppColors.danger,
+  );
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    scaffoldBackgroundColor: const Color(0xFFFAFAF9),
+    scaffoldBackgroundColor: AppColors.paper,
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size(44, 48), // min 44px tap target

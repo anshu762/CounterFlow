@@ -1,0 +1,71 @@
+/// An invoice exactly as the backend (buildInvoice) sends it: amounts in rupees.
+Map<String, dynamic> sampleInvoiceJson({String firstItemName = 'Cafe Latte'}) => {
+      'invoice': {
+        'cafe': {
+          'name': 'Brick House Kitchen',
+          'phone': '+911234567890',
+          'email': null,
+          'address': 'Main Road',
+          'city': 'Amritsar City',
+          'state': 'Punjab',
+          'gstin': null,
+          'logoUrl': null,
+        },
+        'bill': {
+          'billNo': 193,
+          'billPrefix': 'BHK-',
+          'billNumber': 'BHK-193',
+          'businessDate': '2026-12-08',
+          'placedAt': '2026-12-08T13:00:00.000Z',
+        },
+        'order': {
+          'id': 'o1',
+          'tokenNo': 12,
+          'status': 'completed',
+          'paymentStatus': 'paid',
+          'paidAt': '2026-12-08T13:20:00.000Z',
+        },
+        'items': [
+          {
+            'name': firstItemName,
+            'variantLabel': 'Regular',
+            'isVeg': true,
+            'quantity': 1,
+            'unitPrice': 245,
+            'gstPercent': 5,
+            'lineSubtotal': 245,
+            'lineGst': 12.25,
+            'lineTotal': 257.25,
+            'note': 'Less sugar',
+          },
+          {
+            'name': 'French Kiss',
+            'variantLabel': null,
+            'isVeg': true,
+            'quantity': 2,
+            'unitPrice': 265,
+            'gstPercent': 5,
+            'lineSubtotal': 530,
+            'lineGst': 26.5,
+            'lineTotal': 556.5,
+            'note': null,
+          },
+        ],
+        'totals': {
+          'currency': 'INR',
+          'subtotal': 775,
+          'gstTotal': 38.75,
+          'grandTotal': 813.75,
+          'pricesIncludeGst': false,
+        },
+        'gstSummary': [
+          {
+            'gstPercent': 5,
+            'taxableAmount': 775,
+            'cgst': 19.37,
+            'sgst': 19.38,
+            'totalGst': 38.75,
+          },
+        ],
+      },
+    };
