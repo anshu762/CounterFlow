@@ -92,16 +92,6 @@ export function createApp({
   app.use('/api/cafe', createCafePublicRouter({ service: settingsService }));
   app.use('/api/settings', createSettingsRouter({ service: settingsService, adminStore }));
   app.use('/api/users', createUsersRouter({ service: usersService, adminStore }));
-  app.use(
-    '/api',
-    createOrdersModule({
-      pool,
-      orderStore,
-      menuStore: menuStore ?? createMenuStore(pool),
-      settingsStore: sharedSettingsStore,
-      isCustomerActive,
-    }),
-  );
   const sharedMenuStore = menuStore ?? createMenuStore(pool);
   app.use(
     '/api',

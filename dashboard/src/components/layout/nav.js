@@ -4,14 +4,7 @@ import { ClipboardList, LayoutDashboard, Settings, Star, TrendingUp, UtensilsCro
 // `roles` limits the item to those roles (omit = owner and staff).
 export const NAV_ITEMS = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
-  {
-    to: '/orders',
-    label: 'Live orders',
-    icon: ClipboardList,
-    soon: true,
-    phase: 'Phase 3',
-    blurb: 'New orders arrive here live, and you move them from placed to completed.',
-  },
+  { to: '/orders', label: 'Live orders', icon: ClipboardList },
   { to: '/menu', label: 'Menu', icon: UtensilsCrossed },
   {
     to: '/feedback',
