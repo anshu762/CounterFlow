@@ -7,6 +7,7 @@ import {
   TrendingUp,
   UtensilsCrossed,
   Users,
+  KeyRound
 } from 'lucide-react';
 
 // `soon: true` shows a "coming soon" page until the real page is built.
@@ -31,8 +32,6 @@ export const NAV_ITEMS = [
     label: 'Staff',
     icon: Users,
     roles: ['owner'],
-    soon: true,
-    phase: 'Phase 3',
-    blurb: 'Add staff, reset passwords and switch accounts on or off.',
   },
+  { to: '/account', label: 'Account', icon: KeyRound },
 ];
