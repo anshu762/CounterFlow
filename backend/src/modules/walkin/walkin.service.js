@@ -11,7 +11,7 @@ const dateString = z
 const idSchema = z.uuid();
 
 // Only photos this module uploaded may be attached to a bill.
-const imageRefSchema = z
+export const imageRefSchema = z
   .strictObject({
     url: z
       .string()

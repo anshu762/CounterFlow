@@ -20,6 +20,7 @@ import { createMenuStore } from './modules/menu/menu.store.js';
 import { createOrdersModule } from './modules/orders/orders.module.js';
 import { createFeedbackModule } from './modules/feedback/feedback.module.js';
 import { createOverviewModule } from './modules/overview/overview.module.js';
+import { createWalkinModule } from './modules/walkin/walkin.module.js';
 import {
   createCafePublicRouter,
   createSettingsRouter,
@@ -35,6 +36,8 @@ export function createApp({
   orderStore,
   feedbackStore,
   overviewStore,
+  walkinStore,
+  walkinExtractor,
   isCustomerActive,
   imageStorage,
   auditLog,
@@ -110,6 +113,16 @@ export function createApp({
   );
   app.use('/api', createFeedbackModule({ pool, authStore: adminStore, feedbackStore }));
   app.use('/api', createOverviewModule({ pool, authStore: adminStore, overviewStore }));
+  app.use(
+    '/api',
+    createWalkinModule({
+      pool,
+      authStore: adminStore,
+      walkinStore,
+      imageStorage,
+      extractor: walkinExtractor,
+    }),
+  );
   app.use(
     '/api',
     createMenuModule({
