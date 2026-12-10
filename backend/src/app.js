@@ -21,6 +21,7 @@ import { createOrdersModule } from './modules/orders/orders.module.js';
 import { createFeedbackModule } from './modules/feedback/feedback.module.js';
 import { createOverviewModule } from './modules/overview/overview.module.js';
 import { createWalkinModule } from './modules/walkin/walkin.module.js';
+import { createAnalytics } from './modules/analytics/analytics.module.js';
 import {
   createCafePublicRouter,
   createSettingsRouter,
@@ -38,6 +39,7 @@ export function createApp({
   overviewStore,
   walkinStore,
   walkinExtractor,
+  analyticsStore,
   isCustomerActive,
   imageStorage,
   auditLog,
@@ -113,6 +115,11 @@ export function createApp({
   );
   app.use('/api', createFeedbackModule({ pool, authStore: adminStore, feedbackStore }));
   app.use('/api', createOverviewModule({ pool, authStore: adminStore, overviewStore }));
+  // Analytics reads the pre-aggregated summaries. The service is exposed on app.locals so that
+  // server.js runs the scheduled jobs on the very same instance (one run lock, one status).
+  const analytics = createAnalytics({ pool, authStore: adminStore, analyticsStore });
+  app.locals.analyticsService = analytics.service;
+  app.use('/api', analytics.router);
   app.use(
     '/api',
     createWalkinModule({

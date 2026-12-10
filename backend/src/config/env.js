@@ -19,6 +19,8 @@ const schema = z.object({
     .default('15m'),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   BCRYPT_ROUNDS: z.preprocess(emptyToUndefined, z.coerce.number().int().min(4).max(15).optional()),
+  // Set to "false" to switch the nightly and start-up analytics jobs off (manual refresh still works).
+  ANALYTICS_JOBS_ENABLED: z.preprocess(emptyToUndefined, z.enum(['true', 'false']).optional()),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -54,6 +56,7 @@ export const env = {
   JWT_ACCESS_SECRET: jwtSecret,
   isProd: data.NODE_ENV === 'production',
   isTest: data.NODE_ENV === 'test',
+  analyticsJobsEnabled: data.ANALYTICS_JOBS_ENABLED !== 'false',
   // Tests use cheap hashing so they stay fast; real runs use 12 rounds.
   bcryptRounds: data.BCRYPT_ROUNDS ?? (isTestRun ? 4 : 12),
   corsOrigins: data.CORS_ORIGINS.split(',')

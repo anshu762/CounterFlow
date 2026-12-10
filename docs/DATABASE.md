@@ -12,3 +12,32 @@
   (re-runnable, never overwrites edits). Images: `npm run db:menu:images` (Pexels, needs PEXELS_API_KEY).
 - Pexels photos need the credit shown in the customer app (`image_credit`). Own uploads replace them.
 - `npm run db:verify` checks the schema and constraints and rolls back everything it creates.
+
+## Analytics summary tables (Phase 5)
+
+Four derived tables hold the numbers the Analytics page reads. They are rebuilt from the source
+tables at any time, so they are safe to empty or recompute. Every day is an IST calendar day.
+
+| Table                  | One row per                 | Notes                                                          |
+| ---------------------- | --------------------------- | -------------------------------------------------------------- |
+| `daily_sales_summary`  | IST day                     | Zero-filled. App and walk-in revenue, counts, items, peak hour |
+| `hourly_sales_summary` | IST day and hour with sales | Walk-in bills saved without a time are not placed on the clock |
+| `item_sales_summary`   | IST day and item            | App and walk-in lines merge by menu item, else by name         |
+| `feedback_summary`     | IST day and feedback topic  | **Online orders only**: walk-in bills carry no rating          |
+
+What counts:
+
+- App orders count only when `completed` (cancelled and in-progress orders do not). The
+  Overview "today" tile counts every non-cancelled order, so Analytics "today" can be lower.
+- Walk-in bills count once they are saved (saving is the confirmation) and leave the numbers
+  when deleted.
+
+How they are kept fresh, inside the API process:
+
+- Nightly at 00:10 IST over a rolling 35 day window (picks up late edits and deletions).
+- A catch-up shortly after the API starts, because the free Render plan sleeps and can miss a night.
+- **Refresh** on the page (last 7 days) for staff and the owner; **Recompute** (any range) for the owner.
+- Set `ANALYTICS_JOBS_ENABLED=false` to switch the scheduled jobs off. Manual refresh still works.
+
+Checks: `npm run db:analytics:verify` (rolled back), `npm run analytics:recompute` (dev), and the
+demo data commands `npm run db:analytics:demo` / `npm run db:analytics:demo:remove`.
