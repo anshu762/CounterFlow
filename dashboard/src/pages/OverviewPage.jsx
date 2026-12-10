@@ -12,6 +12,7 @@ import { describeError } from '../lib/errors';
 import { useSession } from '../lib/session';
 import { toast } from '../lib/toast';
 import TodayStats from '../components/overview/TodayStats';
+import WalkinTodayCard from '../components/overview/WalkinTodayCard';
 
 const card = 'rounded-2xl bg-white p-5 shadow-sm ring-1 ring-stone-200 sm:p-6';
 
@@ -161,6 +162,7 @@ export default function OverviewPage() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
         <AcceptingOrdersCard index={0} />
         <SystemCard index={1} />
+        <WalkinTodayCard index={2} />
       </div>
     </>
   );

@@ -11,7 +11,7 @@ import {
   parseAmount,
   planUpload,
   validateForm,
-} from './walkin';
+} from '../src/lib/walkin';
 
 const DRAFT = {
   billNo: '45115',
