@@ -24,9 +24,6 @@ export const NAV_ITEMS = [
     to: '/analytics',
     label: 'Analytics',
     icon: TrendingUp,
-    soon: true,
-    phase: 'Phase 5',
-    blurb: 'Sales, busy hours and best sellers across app and walk-in orders.',
   },
   { to: '/settings', label: 'Settings', icon: Settings },
   {

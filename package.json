@@ -26,7 +26,11 @@
     "db:menu:check": "node database/scripts/seed-menu.cjs --check",
     "db:menu:seed": "dotenv -e backend/.env -- node database/scripts/seed-menu.cjs",
     "db:menu:images": "dotenv -e backend/.env -- node database/scripts/fetch-images.cjs",
-    "db:menu:images:pixabay": "dotenv -e backend/.env -- node database/scripts/menu-images.cjs"
+    "db:menu:images:pixabay": "dotenv -e backend/.env -- node database/scripts/menu-images.cjs",
+    "db:analytics:verify": "node database/scripts/verify-analytics.cjs",
+    "db:analytics:demo": "node database/scripts/seed-analytics-demo.cjs",
+    "db:analytics:demo:remove": "node database/scripts/seed-analytics-demo.cjs --remove",
+    "analytics:recompute": "node backend/scripts/recompute-analytics.js"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
