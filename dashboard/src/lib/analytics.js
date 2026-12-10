@@ -571,6 +571,7 @@ export function itemsSummary(rows, by) {
   return `Top ${rows.length > 3 ? 'three' : rows.length} by ${isQty ? 'quantity' : 'revenue'}: ${parts.join(', ')}.`;
 }
 
+
 export function buildCategories(report) {
   const rows = (report.categories ?? [])
     .map((c) => ({
@@ -580,14 +581,28 @@ export function buildCategories(report) {
       items: num(c.items),
       share: num(c.share),
     }))
-    .sort((a, b) => b.revenue - a.revenue || a.category.localeCompare(b.category));
-  const maxShare = rows.reduce((m, r) => Math.max(m, r.share), 0);
-  return rows.map((r) => ({
-    ...r,
-    shareLabel: formatShare(r.share),
-    width: maxShare > 0 ? (r.share / maxShare) * 100 : 0,
+    .sort(
+      (a, b) =>
+        b.revenue - a.revenue ||
+        a.category.localeCompare(b.category),
+    );
+
+  const maxShare = rows.reduce(
+    (max, row) => Math.max(max, row.share),
+    0,
+  );
+
+  return rows.map((row) => ({
+    ...row,
+    // Category labels use whole percentages.
+    // Other analytics sections continue using formatShare().
+    shareLabel: `${Math.round(row.share * 100)}%`,
+    width: maxShare > 0
+      ? (row.share / maxShare) * 100
+      : 0,
   }));
 }
+
 
 // ---------- feedback ----------
 
